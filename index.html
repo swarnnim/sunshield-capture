@@ -1,0 +1,350 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>SunShield Week-1 Capture — ITA Repeatability Study</title>
+<style>
+  :root { --bg:#0f1419; --card:#1a222c; --ink:#eef3f7; --dim:#9fb2c3; --acc:#ffb020; --ok:#2ecc71; --bad:#ff6b5e; --line:#2b3846; }
+  * { box-sizing:border-box; -webkit-tap-highlight-color:transparent; }
+  body { margin:0; font-family:-apple-system,system-ui,"Segoe UI",Roboto,sans-serif; background:var(--bg); color:var(--ink); }
+  .wrap { max-width:520px; margin:0 auto; padding:16px 16px 40px; }
+  h1 { font-size:20px; margin:4px 0 2px; }
+  .sub { color:var(--dim); font-size:13px; margin:0 0 14px; }
+  .card { background:var(--card); border:1px solid var(--line); border-radius:14px; padding:14px; margin:12px 0; }
+  .card h2 { font-size:15px; margin:0 0 8px; }
+  label { display:block; font-size:13px; color:var(--dim); margin:10px 0 4px; }
+  input[type=text], select { width:100%; padding:11px; border-radius:10px; border:1px solid var(--line); background:#0d1218; color:var(--ink); font-size:16px; }
+  .check { font-size:14px; line-height:1.55; }
+  .check li { margin:4px 0; }
+  button { width:100%; padding:14px; border:0; border-radius:12px; font-size:16px; font-weight:600; cursor:pointer; margin-top:10px; }
+  .primary { background:var(--acc); color:#1a1200; }
+  .ghost { background:#24303d; color:var(--ink); }
+  button:disabled { opacity:.45; }
+  .stage { position:relative; width:100%; aspect-ratio:3/4; background:#000; border-radius:14px; overflow:hidden; }
+  video, canvas.overlay { position:absolute; inset:0; width:100%; height:100%; object-fit:cover; }
+  video { transform:scaleX(-1); }
+  .oval { position:absolute; left:50%; top:44%; width:62%; height:56%; transform:translate(-50%,-50%); border:3px dashed rgba(255,255,255,.75); border-radius:50%; pointer-events:none; }
+  .greybox { position:absolute; right:10px; bottom:10px; width:22%; aspect-ratio:1; border:3px solid var(--acc); border-radius:8px; pointer-events:none; }
+  .greybox span { position:absolute; top:-22px; right:0; font-size:11px; color:var(--acc); white-space:nowrap; }
+  .count { position:absolute; inset:0; display:flex; align-items:center; justify-content:center; font-size:96px; font-weight:800; color:#fff; text-shadow:0 2px 18px rgba(0,0,0,.7); pointer-events:none; }
+  .status { font-size:14px; line-height:1.5; min-height:22px; }
+  .warn { color:var(--acc); } .good { color:var(--ok); } .err { color:var(--bad); }
+  .pips { display:flex; gap:8px; margin:10px 0 2px; }
+  .pip { flex:1; height:8px; border-radius:4px; background:#2b3846; }
+  .pip.done { background:var(--ok); } .pip.now { background:var(--acc); }
+  table { width:100%; border-collapse:collapse; font-size:14px; }
+  td, th { padding:7px 6px; border-bottom:1px solid var(--line); text-align:left; }
+  th { color:var(--dim); font-weight:500; }
+  .big { font-size:26px; font-weight:700; }
+  .small { font-size:12px; color:var(--dim); line-height:1.5; }
+  .hidden { display:none; }
+  .swatch { display:inline-block; width:16px; height:16px; border-radius:4px; vertical-align:-3px; margin-right:6px; border:1px solid var(--line); }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>☀️ SunShield Week-1 Capture</h1>
+  <p class="sub">ITA repeatability study · 5 captures, one session · everything stays on this phone</p>
+
+  <!-- STEP 1: setup -->
+  <section id="step-setup">
+    <div class="card">
+      <h2>Before you start</h2>
+      <ul class="check">
+        <li>Clean, dry face — <b>no sunscreen or makeup</b> for this baseline session.</li>
+        <li>Sit facing a window or bright indoor light. No harsh side-shadow.</li>
+        <li>Hold a <b>matte grey card</b> (or plain grey/white paper) in the yellow box, same light as your face.</li>
+        <li>Hair off your forehead. Phone at arm's length, face inside the oval.</li>
+        <li>You'll take <b>5 captures</b> back-to-back without moving. Takes ~1 minute.</li>
+      </ul>
+      <label for="subject">Your study ID (e.g. S01 — no real names needed)</label>
+      <input type="text" id="subject" placeholder="S01" autocomplete="off">
+      <label for="session-note">Session note (optional — e.g. "morning, window light")</label>
+      <input type="text" id="session-note" placeholder="" autocomplete="off">
+      <button class="primary" id="btn-start">Start camera</button>
+      <button class="ghost" id="btn-demo">Try demo mode (no camera)</button>
+      <p class="small">Privacy: photos are processed on this device only and never uploaded. Only the colour numbers you choose to export leave the phone. This measures a cosmetic trend index — it is not a medical measurement.</p>
+    </div>
+  </section>
+
+  <!-- STEP 2: capture -->
+  <section id="step-capture" class="hidden">
+    <div class="stage">
+      <video id="cam" playsinline muted></video>
+      <canvas id="overlay" class="overlay"></canvas>
+      <div class="oval"></div>
+      <div class="greybox"><span>grey card here</span></div>
+      <div class="count" id="count"></div>
+    </div>
+    <div class="pips" id="pips"></div>
+    <div class="card">
+      <div class="status" id="status">Starting camera…</div>
+      <button class="primary" id="btn-capture" disabled>Capture 1 of 5</button>
+      <button class="ghost" id="btn-manual">Face detection not working? Tap points manually</button>
+      <p class="small" id="manual-hint" class="hidden"></p>
+    </div>
+  </section>
+
+  <!-- STEP 3: results -->
+  <section id="step-results" class="hidden">
+    <div class="card">
+      <h2>Your session result</h2>
+      <table id="result-table"></table>
+      <p style="margin:12px 0 2px">Mean ITA <span class="big" id="mean-ita">–</span> <span id="band-label"></span></p>
+      <p style="margin:2px 0">Your repeat spread (SD): <b id="sd-ita">–</b></p>
+      <p class="small" id="gate-note"></p>
+    </div>
+    <div class="card">
+      <h2>Send your numbers to the team</h2>
+      <button class="primary" id="btn-download">Download session JSON</button>
+      <button class="ghost" id="btn-copy">Copy summary for WhatsApp</button>
+      <button class="ghost" id="btn-again">Run another session</button>
+      <p class="small">The team merges everyone's JSON files and runs the gate: pooled σ<sub>w</sub> ≤ 2.0° ITA, ICC ≥ 0.75, no skin-tone band noisier than 1.5× pooled. One person's session alone can't pass or fail the gate — it needs the whole group.</p>
+    </div>
+  </section>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/@mediapipe/face_mesh/face_mesh.js" crossorigin="anonymous"></script>
+<script>
+"use strict";
+/* ---------- Colour science: exact mirror of sunshield/ita.py ---------- */
+const D65 = [95.047, 100.0, 108.883];
+function srgbToLinear(c255){ const c=c255/255; return c<=0.04045 ? c/12.92 : Math.pow((c+0.055)/1.055,2.4); }
+function linearToSrgb(lin){ const c = lin<=0.0031308 ? 12.92*lin : 1.055*Math.pow(lin,1/2.4)-0.055; return Math.max(0,Math.min(255,c*255)); }
+function fLab(t){ const d=6/29; return t>Math.pow(d,3) ? Math.cbrt(t) : t/(3*d*d)+4/29; }
+function srgbToLab(rgb){
+  const r=srgbToLinear(rgb[0]), g=srgbToLinear(rgb[1]), b=srgbToLinear(rgb[2]);
+  const x=(0.4124*r+0.3576*g+0.1805*b)*100, y=(0.2126*r+0.7152*g+0.0722*b)*100, z=(0.0193*r+0.1192*g+0.9505*b)*100;
+  const fx=fLab(x/D65[0]), fy=fLab(y/D65[1]), fz=fLab(z/D65[2]);
+  return [116*fy-16, 500*(fx-fy), 200*(fy-fz)];
+}
+function itaFromLab(lab){ return Math.atan2(lab[0]-50, lab[2])*180/Math.PI; }
+function greyGains(measured, target=128){
+  const tl=srgbToLinear(target);
+  return measured.map(ch=>{ const ml=srgbToLinear(ch); if(ml<=0) throw new Error("grey reference is black"); return tl/ml; });
+}
+function applyGains(rgb, gains){ return rgb.map((ch,i)=>linearToSrgb(srgbToLinear(ch)*gains[i])); }
+function calibrateRgb(sample, grey){ return applyGains(sample, greyGains(grey)); }
+function itaBand(ita){
+  if(ita>55) return "very light"; if(ita>41) return "light"; if(ita>28) return "intermediate";
+  if(ita>10) return "tan"; if(ita>=-30) return "brown"; return "dark";
+}
+function protocolBand(ita){ return ita>41 ? "light" : (ita>28 ? "intermediate" : "tan/brown"); }
+
+/* ---------- App state ---------- */
+const $ = id => document.getElementById(id);
+const state = { subject:"", note:"", captures:[], manual:false, manualPoints:[], demo:false, faceMesh:null, lastLandmarks:null, stream:null };
+const REPEATS = 5;
+const ROI_LANDMARKS = { forehead:10, leftCheek:50, rightCheek:280 }; // MediaPipe FaceMesh indices
+
+function setStatus(html, cls){ const s=$("status"); s.innerHTML=html; s.className="status"+(cls?" "+cls:""); }
+function show(id){ ["step-setup","step-capture","step-results"].forEach(s=>$(s).classList.toggle("hidden", s!==id)); }
+function renderPips(){
+  const p=$("pips"); p.innerHTML="";
+  for(let i=0;i<REPEATS;i++){ const d=document.createElement("div"); d.className="pip"+(i<state.captures.length?" done":(i===state.captures.length?" now":"")); p.appendChild(d); }
+  $("btn-capture").textContent = state.captures.length<REPEATS ? `Capture ${state.captures.length+1} of ${REPEATS}` : "Done";
+}
+
+/* ---------- Sampling helpers ---------- */
+function median(arr){ const s=[...arr].sort((a,b)=>a-b); return s[Math.floor(s.length/2)]; }
+function samplePatch(ctx, cx, cy, half){
+  const x0=Math.max(0,Math.round(cx-half)), y0=Math.max(0,Math.round(cy-half));
+  const w=Math.min(ctx.canvas.width-x0, half*2), h=Math.min(ctx.canvas.height-y0, half*2);
+  if(w<2||h<2) return null;
+  const data=ctx.getImageData(x0,y0,w,h).data;
+  const rs=[],gs=[],bs=[];
+  for(let i=0;i<data.length;i+=4){
+    const r=data[i],g=data[i+1],b=data[i+2];
+    if(Math.max(r,g,b)>248) continue; // drop specular highlights
+    rs.push(r); gs.push(g); bs.push(b);
+  }
+  if(rs.length<10) return null;
+  return [median(rs),median(gs),median(bs)];
+}
+function luminance(rgb){ return 0.2126*rgb[0]+0.7152*rgb[1]+0.0722*rgb[2]; }
+
+/* ---------- Camera + FaceMesh ---------- */
+async function startCamera(){
+  state.stream = await navigator.mediaDevices.getUserMedia({ video:{ facingMode:"user", width:{ideal:1280}, height:{ideal:960} }, audio:false });
+  const v=$("cam"); v.srcObject=state.stream; await v.play();
+  const ov=$("overlay"); ov.width=v.videoWidth; ov.height=v.videoHeight;
+  initFaceMesh(v);
+  pumpFrames(v);
+}
+function initFaceMesh(video){
+  if(typeof FaceMesh==="undefined"){ setStatus("Face detection library didn't load (needs internet once). Use manual mode below.","warn"); $("btn-capture").disabled=false; return; }
+  const fm=new FaceMesh({ locateFile:f=>`https://cdn.jsdelivr.net/npm/@mediapipe/face_mesh/${f}` });
+  fm.setOptions({ maxNumFaces:1, refineLandmarks:false, minDetectionConfidence:0.5, minTrackingConfidence:0.5 });
+  fm.onResults(res=>{
+    state.lastLandmarks = (res.multiFaceLandmarks && res.multiFaceLandmarks[0]) || null;
+    drawOverlay();
+    if(!state.manual){
+      if(state.lastLandmarks){ setStatus("Face found. Grey card in the yellow box, then capture.","good"); $("btn-capture").disabled=false; }
+      else { setStatus("No face detected — centre your face in the oval, add light.","warn"); $("btn-capture").disabled=true; }
+    }
+  });
+  state.faceMesh=fm;
+}
+async function pumpFrames(video){
+  while(state.stream){
+    if(state.faceMesh && video.readyState>=2){ try{ await state.faceMesh.send({image:video}); }catch(e){} }
+    await new Promise(r=>setTimeout(r,120));
+  }
+}
+function drawOverlay(){
+  const ov=$("overlay"), ctx=ov.getContext("2d");
+  ctx.clearRect(0,0,ov.width,ov.height);
+  ctx.fillStyle="#ffb020";
+  const pts = state.manual ? state.manualPoints : (state.lastLandmarks ? Object.values(ROI_LANDMARKS).map(i=>state.lastLandmarks[i]) : []);
+  pts.forEach(p=>{ if(!p) return; const x=(1-p.x)*ov.width, y=p.y*ov.height; ctx.beginPath(); ctx.arc(x,y,7,0,7); ctx.fill(); });
+}
+
+/* ---------- Capture ---------- */
+function grabFrame(){
+  const v=$("cam");
+  const c=document.createElement("canvas"); c.width=v.videoWidth; c.height=v.videoHeight;
+  const ctx=c.getContext("2d",{willReadFrequently:true});
+  ctx.translate(c.width,0); ctx.scale(-1,1); // un-mirror to match overlay math
+  ctx.drawImage(v,0,0);
+  return ctx;
+}
+function measure(ctx){
+  const W=ctx.canvas.width, H=ctx.canvas.height;
+  // grey card: bottom-right box (matches CSS .greybox at right:10px bottom:10px, width 22%)
+  const gw=W*0.22, gx=W-gw-10*(W/520), gy=H-gw-10*(H/693);
+  const grey=samplePatch(ctx, gx+gw/2, gy+gw/2, gw*0.32);
+  let points;
+  if(state.manual){
+    if(state.manualPoints.length<3) throw new Error("Tap forehead, left cheek and right cheek first.");
+    points=state.manualPoints.map(p=>[(1-p.x)*W, p.y*H]);
+  } else {
+    if(!state.lastLandmarks) throw new Error("No face detected yet.");
+    points=Object.values(ROI_LANDMARKS).map(i=>{ const p=state.lastLandmarks[i]; return [(1-p.x)*W, p.y*H]; });
+  }
+  const half=Math.round(W*0.022);
+  const samples=points.map(([x,y])=>samplePatch(ctx,x,y,half));
+  if(samples.some(s=>!s)) throw new Error("Couldn't read skin colour — add light and hold still.");
+  // lighting checks
+  const lums=samples.map(luminance);
+  const meanLum=lums.reduce((a,b)=>a+b,0)/lums.length;
+  const cheekRatio=Math.max(lums[1],lums[2])/Math.max(1,Math.min(lums[1],lums[2]));
+  const warnings=[];
+  if(meanLum<55) warnings.push("too dark");
+  if(meanLum>225) warnings.push("too bright / blown out");
+  if(cheekRatio>1.6) warnings.push("strong side-shadow (cheeks differ a lot)");
+  if(!grey) warnings.push("grey card not readable — capture is uncalibrated");
+  const meanSample=[0,1,2].map(ch=>samples.reduce((a,s)=>a+s[ch],0)/samples.length);
+  const calibrated = grey ? calibrateRgb(meanSample, grey) : meanSample;
+  const lab=srgbToLab(calibrated);
+  const ita=itaFromLab(lab);
+  return { ita:+ita.toFixed(2), lab:lab.map(v=>+v.toFixed(2)), skin_rgb:meanSample.map(v=>Math.round(v)),
+           calibrated_rgb:calibrated.map(v=>Math.round(v)), grey_rgb:grey?grey.map(v=>Math.round(v)):null,
+           samples:samples.map(s=>s.map(v=>Math.round(v))), warnings, at:new Date().toISOString() };
+}
+async function doCapture(){
+  $("btn-capture").disabled=true;
+  for(let n=3;n>=1;n--){ $("count").textContent=n; await new Promise(r=>setTimeout(r,650)); }
+  $("count").textContent="";
+  try{
+    const m = state.demo ? demoMeasure() : measure(grabFrame());
+    state.captures.push(m);
+    renderPips();
+    const warn = m.warnings.length ? ` <span class="warn">(${m.warnings.join("; ")})</span>` : "";
+    if(state.captures.length<REPEATS){ setStatus(`Capture ${state.captures.length} done — ITA ${m.ita}°. Stay still, capture again.${warn}`,"good"); $("btn-capture").disabled=false; }
+    else finish();
+  }catch(e){ setStatus(e.message,"err"); $("btn-capture").disabled=false; }
+}
+
+/* ---------- Demo mode (synthetic, for testing the flow) ---------- */
+const DEMO_BASE=[176,128,98], DEMO_GREY=[141,138,133];
+function demoMeasure(){
+  const jitter=()=> (Math.random()-0.5)*5;
+  const samples=[0,1,2].map(()=>DEMO_BASE.map(v=>Math.max(0,Math.min(255,v+jitter()))));
+  const meanSample=[0,1,2].map(ch=>samples.reduce((a,s)=>a+s[ch],0)/3);
+  const calibrated=calibrateRgb(meanSample, DEMO_GREY);
+  const lab=srgbToLab(calibrated);
+  return { ita:+itaFromLab(lab).toFixed(2), lab:lab.map(v=>+v.toFixed(2)), skin_rgb:meanSample.map(v=>Math.round(v)),
+           calibrated_rgb:calibrated.map(v=>Math.round(v)), grey_rgb:DEMO_GREY, samples:samples.map(s=>s.map(v=>Math.round(v))),
+           warnings:["DEMO synthetic data"], at:new Date().toISOString() };
+}
+
+/* ---------- Results + export ---------- */
+function finish(){
+  show("step-results");
+  const itas=state.captures.map(c=>c.ita);
+  const mean=itas.reduce((a,b)=>a+b,0)/itas.length;
+  const sd=Math.sqrt(itas.reduce((a,v)=>a+(v-mean)*(v-mean),0)/itas.length);
+  $("result-table").innerHTML="<tr><th>#</th><th>ITA°</th><th>Calibrated skin</th><th>Notes</th></tr>"+
+    state.captures.map((c,i)=>`<tr><td>${i+1}</td><td>${c.ita}</td><td><span class="swatch" style="background:rgb(${c.calibrated_rgb.join(",")})"></span>${c.calibrated_rgb.join(", ")}</td><td>${c.warnings.join("; ")||"—"}</td></tr>`).join("");
+  $("mean-ita").textContent=mean.toFixed(1)+"°";
+  $("band-label").textContent=`(${itaBand(mean)} · protocol band: ${protocolBand(mean)})`;
+  $("sd-ita").textContent=sd.toFixed(2)+"°";
+  $("gate-note").textContent = sd<=2.0
+    ? "Your spread is inside the 2.0° noise budget — good sign. The pooled gate verdict comes after the team merges all sessions."
+    : "Your spread is above the 2.0° noise budget. Check lighting/shadow warnings and consider re-running the session — the pooled gate verdict comes after the team merges all sessions.";
+  if(state.stream){ state.stream.getTracks().forEach(t=>t.stop()); state.stream=null; }
+}
+function sessionJson(){
+  const itas=state.captures.map(c=>c.ita);
+  const mean=itas.reduce((a,b)=>a+b,0)/itas.length;
+  return {
+    app:"sunshield-capture", app_version:"1.0",
+    subject: state.subject||"S??", session_note: state.note||"",
+    session_date: new Date().toISOString().slice(0,10),
+    demo: state.demo,
+    ita_repeats: itas,
+    mean_ita:+mean.toFixed(2),
+    protocol_band: protocolBand(mean),
+    captures: state.captures
+  };
+}
+$("btn-download").onclick=()=>{
+  const blob=new Blob([JSON.stringify(sessionJson(),null,2)],{type:"application/json"});
+  const a=document.createElement("a");
+  a.href=URL.createObjectURL(blob);
+  a.download=`sunshield-${state.subject||"subject"}-${new Date().toISOString().slice(0,10)}.json`;
+  a.click(); URL.revokeObjectURL(a.href);
+};
+$("btn-copy").onclick=async()=>{
+  const j=sessionJson();
+  const txt=`SunShield week-1 session — ${j.subject} (${j.session_date})\nITA repeats: ${j.ita_repeats.join(", ")}\nMean ${j.mean_ita}° · band ${j.protocol_band}${j.demo?" · DEMO data":""}\n(JSON file attached separately)`;
+  try{ await navigator.clipboard.writeText(txt); $("btn-copy").textContent="Copied ✓"; }
+  catch(e){ prompt("Copy this summary:", txt); }
+};
+$("btn-again").onclick=()=>location.reload();
+
+/* ---------- Wiring ---------- */
+$("btn-start").onclick=async()=>{
+  state.subject=$("subject").value.trim()||"S01";
+  state.note=$("session-note").value.trim();
+  show("step-capture"); renderPips();
+  try{ await startCamera(); }
+  catch(e){ setStatus("Camera blocked. Allow camera access, or use demo mode to test the flow.","err"); $("btn-capture").disabled=false; }
+};
+$("btn-demo").onclick=()=>{
+  state.subject=$("subject").value.trim()||"DEMO";
+  state.note=$("session-note").value.trim();
+  state.demo=true;
+  show("step-capture"); renderPips();
+  setStatus("Demo mode: synthetic captures with realistic jitter. Tap Capture 5 times.","warn");
+  $("btn-capture").disabled=false;
+};
+$("btn-capture").onclick=doCapture;
+$("btn-manual").onclick=()=>{
+  state.manual=true; state.manualPoints=[];
+  $("btn-capture").disabled=false;
+  setStatus("Manual mode: tap <b>forehead</b>, then <b>left cheek</b>, then <b>right cheek</b> on the video. Then capture.","warn");
+};
+$("overlay").addEventListener("click",e=>{
+  if(!state.manual) return;
+  const r=e.target.getBoundingClientRect();
+  state.manualPoints.push({ x:1-(e.clientX-r.left)/r.width, y:(e.clientY-r.top)/r.height });
+  if(state.manualPoints.length>3) state.manualPoints.shift();
+  drawOverlay();
+  setStatus(`Points set: ${state.manualPoints.length}/3${state.manualPoints.length===3?" — ready to capture.":""}`,"good");
+});
+renderPips();
+</script>
+</body>
+</html>
